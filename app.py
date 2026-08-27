@@ -257,6 +257,10 @@ def admin_upload():
 
     try:
         cv_data = parse_cv_with_ollama(filepath)
+        existing = load_cv_data() or {}
+        # Keep manually edited contact email unless the new CV provides one
+        if existing.get('email') and not cv_data.get('email'):
+            cv_data['email'] = existing['email']
         save_cv_data(cv_data)
         return jsonify({'success': True, 'data': cv_data})
     except Exception as e:
@@ -267,6 +271,22 @@ def admin_cv_data():
     if not session.get('admin'):
         return jsonify({'error': 'Unauthorized'}), 401
     return jsonify(load_cv_data() or {})
+
+
+@app.route('/admin/cv-email', methods=['PUT'])
+def admin_cv_email():
+    if not session.get('admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+    data = request.get_json(silent=True) or {}
+    email = (data.get('email') or '').strip()
+    if not email or '@' not in email:
+        return jsonify({'success': False, 'error': 'A valid email is required.'}), 400
+    cv = load_cv_data()
+    if not cv:
+        return jsonify({'success': False, 'error': 'Upload a CV first before setting the email.'}), 400
+    cv['email'] = email
+    save_cv_data(cv)
+    return jsonify({'success': True, 'email': email})
 
 
 @app.route('/admin/services', methods=['GET'])

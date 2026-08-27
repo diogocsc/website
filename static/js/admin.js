@@ -95,6 +95,43 @@ document.querySelectorAll('.admin-nav-link').forEach(link => {
   });
 });
 
+/* ─── Contact email ──────────────────────────────────────────── */
+const emailForm = document.getElementById('emailForm');
+const emailResult = document.getElementById('emailResult');
+const cvEmail = document.getElementById('cvEmail');
+const emailSubmitBtn = document.getElementById('emailSubmitBtn');
+
+if (emailForm) {
+  emailForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = (cvEmail.value || '').trim();
+    if (!email || !email.includes('@')) {
+      showResult(emailResult, '✕ A valid email is required.', 'error');
+      return;
+    }
+    emailSubmitBtn.disabled = true;
+    try {
+      const res = await fetch('/admin/cv-email', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Save failed.');
+      showResult(emailResult, '✓ Email updated.', 'success');
+      const previewSub = document.querySelector('.cv-preview__sub');
+      if (previewSub) {
+        const loc = previewSub.textContent.split('·')[0].trim();
+        previewSub.textContent = loc ? `${loc} · ${email}` : email;
+      }
+    } catch (err) {
+      showResult(emailResult, '✕ ' + err.message, 'error');
+    } finally {
+      emailSubmitBtn.disabled = false;
+    }
+  });
+}
+
 /* ─── Services CRUD ──────────────────────────────────────────── */
 const serviceForm = document.getElementById('serviceForm');
 const servicesResult = document.getElementById('servicesResult');

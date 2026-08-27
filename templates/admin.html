@@ -18,6 +18,7 @@
       <nav class="admin-sidebar__nav">
         <a href="#upload" class="admin-nav-link active">Upload CV</a>
         <a href="#preview" class="admin-nav-link">Preview Data</a>
+        <a href="#contact-email" class="admin-nav-link">Email</a>
         <a href="#services" class="admin-nav-link">Services</a>
         <a href="/" target="_blank" class="admin-nav-link">View Site ↗</a>
         <a href="/services" target="_blank" class="admin-nav-link">View Services ↗</a>
@@ -111,6 +112,26 @@
         </div>
         {% else %}
         <div class="admin-empty">No CV data yet. Upload a .docx above to get started.</div>
+        {% endif %}
+      </section>
+
+      <!-- Contact email -->
+      <section class="admin-section" id="contact-email">
+        <h2 class="admin-section__title">Contact email</h2>
+        <div class="admin-alert" id="emailResult" hidden></div>
+        {% if cv %}
+        <form class="service-form" id="emailForm">
+          <div class="form__field">
+            <label for="cvEmail">Public email</label>
+            <input type="email" id="cvEmail" name="email" value="{{ cv.email or '' }}" placeholder="diogo@diogocordeiro.pt" required />
+          </div>
+          <p class="service-form__hint">Shown on the site and used for <code>{email}</code> in service descriptions.</p>
+          <div class="service-form__actions">
+            <button type="submit" class="admin-btn" id="emailSubmitBtn">Save email</button>
+          </div>
+        </form>
+        {% else %}
+        <div class="admin-empty">Upload a CV first, then you can edit the contact email here.</div>
         {% endif %}
       </section>
 
