@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ t('services.title') }}{% if cv %} — {{ cv.name }}{% else %} — diogocordeiro.pt{% endif %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="nav" id="nav">
+  <a href="/" class="nav__logo">
+    {% if cv %}{{ cv.name.split()[0][0] }}{{ cv.name.split()[-1][0] }}{% else %}DC{% endif %}
+  </a>
+  <ul class="nav__links">
+    <li><a href="/">{{ t('nav.home') }}</a></li>
+    <li><a href="{{ url_for('services_page') }}" class="is-current">{{ t('nav.services') }}</a></li>
+    <li><a href="/#contact" class="nav__cta">{{ t('nav.contact') }}</a></li>
+    <li class="nav__lang">
+      <a href="{{ url_for('set_lang', lang='pt', next=request.path) }}" class="nav__lang-link{% if lang == 'pt' %} is-active{% endif %}">PT</a>
+      <span class="nav__lang-sep">/</span>
+      <a href="{{ url_for('set_lang', lang='en', next=request.path) }}" class="nav__lang-link{% if lang == 'en' %} is-active{% endif %}">EN</a>
+    </li>
+  </ul>
+  <button class="nav__burger" aria-label="Menu">
+    <span></span><span></span><span></span>
+  </button>
+</nav>
+
+<header class="services-hero">
+  <div class="services-hero__label reveal">{{ t('services.subtitle') }}</div>
+  <h1 class="services-hero__title reveal">{{ t('services.title') }}</h1>
+</header>
+
+{% if not services %}
+<section class="section">
+  <p class="services-empty">{{ t('services.empty') }}</p>
+</section>
+{% else %}
+
+<!-- Cards overview -->
+<section class="section" id="overview">
+  <div class="section__header reveal">
+    <span class="section__number">01</span>
+    <h2 class="section__title">{{ t('services.overview') }}</h2>
+  </div>
+  <div class="services-cards">
+    {% for svc in services %}
+    <a href="#{{ svc.slug }}" class="service-card reveal">
+      <span class="service-card__index">{{ '%02d'|format(loop.index) }}</span>
+      <h3 class="service-card__title">{{ svc.title }}</h3>
+      <p class="service-card__excerpt">{{ svc.excerpt }}</p>
+      <span class="service-card__cta">{{ t('services.learn_more') }} →</span>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Detailed sections -->
+<section class="section section--services-detail" id="details">
+  <div class="section__header reveal">
+    <span class="section__number">02</span>
+    <h2 class="section__title">{{ t('services.details') }}</h2>
+  </div>
+  <div class="services-detail-list">
+    {% for svc in services %}
+    <article class="service-detail reveal" id="{{ svc.slug }}">
+      <div class="service-detail__meta">
+        <span class="service-detail__index">{{ '%02d'|format(loop.index) }}</span>
+      </div>
+      <div class="service-detail__body">
+        <h3 class="service-detail__title">{{ svc.title }}</h3>
+        <div class="service-detail__content">{{ svc.html | safe }}</div>
+        <a href="#overview" class="service-detail__back">{{ t('services.back_top') }} ↑</a>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+{% endif %}
+
+<footer class="footer">
+  <div class="footer__left">{% if cv %}© 2026 {{ cv.name }}{% else %}diogocordeiro.pt{% endif %}</div>
+  <div class="footer__right">{% if cv and cv.location %}{{ cv.location }}{% endif %}</div>
+</footer>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>

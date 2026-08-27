@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,26 +10,37 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 </head>
-<body>
+<body data-lang="{{ lang }}"
+      data-i18n-sending="{{ t('contact.sending') }}"
+      data-i18n-submit="{{ t('contact.submit') }}"
+      data-i18n-success="{{ t('contact.success') }}"
+      data-i18n-error="{{ t('contact.error_generic') }}"
+      data-i18n-recaptcha="{{ t('contact.error_recaptcha') }}">
 
 {% if not cv %}
 <!-- ── EMPTY STATE ───────────────────────────────────────────── -->
 <div class="empty-state">
   <div class="empty-state__icon">◎</div>
-  <h1>No CV uploaded yet</h1>
-  <p>Upload your CV via the <a href="/admin">admin panel</a> to populate this site.</p>
+  <h1>{{ t('empty.title') }}</h1>
+  <p>{{ t('empty.body') }} <a href="/admin">{{ t('empty.admin') }}</a> {{ t('empty.suffix') }}</p>
 </div>
 {% else %}
 
 <!-- ── NAV ──────────────────────────────────────────────────── -->
 <nav class="nav" id="nav">
-  <div class="nav__logo">{{ cv.name.split()[0][0] }}{{ cv.name.split()[-1][0] }}</div>
+  <a href="/" class="nav__logo">{{ cv.name.split()[0][0] }}{{ cv.name.split()[-1][0] }}</a>
   <ul class="nav__links">
-    <li><a href="#about">About</a></li>
-    {% if cv.experience %}<li><a href="#experience">Experience</a></li>{% endif %}
-    {% if cv.projects %}<li><a href="#projects">Projects</a></li>{% endif %}
-    {% if cv.competencies %}<li><a href="#skills">Skills</a></li>{% endif %}
-    <li><a href="#contact" class="nav__cta">Let's talk</a></li>
+    <li><a href="#about">{{ t('nav.about') }}</a></li>
+    {% if cv.experience %}<li><a href="#experience">{{ t('nav.experience') }}</a></li>{% endif %}
+    {% if cv.projects %}<li><a href="#projects">{{ t('nav.projects') }}</a></li>{% endif %}
+    {% if cv.competencies %}<li><a href="#skills">{{ t('nav.skills') }}</a></li>{% endif %}
+    {% if has_services %}<li><a href="{{ url_for('services_page') }}">{{ t('nav.services') }}</a></li>{% endif %}
+    <li><a href="#contact" class="nav__cta">{{ t('nav.contact') }}</a></li>
+    <li class="nav__lang">
+      <a href="{{ url_for('set_lang', lang='pt', next=request.path) }}" class="nav__lang-link{% if lang == 'pt' %} is-active{% endif %}">PT</a>
+      <span class="nav__lang-sep">/</span>
+      <a href="{{ url_for('set_lang', lang='en', next=request.path) }}" class="nav__lang-link{% if lang == 'en' %} is-active{% endif %}">EN</a>
+    </li>
   </ul>
   <button class="nav__burger" aria-label="Menu">
     <span></span><span></span><span></span>
@@ -64,7 +75,7 @@
     {% if cv.website %}<span class="sep">·</span><a href="https://{{ cv.website }}" target="_blank">{{ cv.website }}</a>{% endif %}
   </div>
   <div class="hero__scroll reveal">
-    <span>Scroll</span>
+    <span>{{ t('hero.scroll') }}</span>
     <div class="hero__scroll-line"></div>
   </div>
 </section>
@@ -74,7 +85,7 @@
 <section class="section" id="experience">
   <div class="section__header reveal">
     <span class="section__number">01</span>
-    <h2 class="section__title">Experience</h2>
+    <h2 class="section__title">{{ t('section.experience') }}</h2>
   </div>
   <div class="timeline">
     {% for job in cv.experience %}
@@ -102,7 +113,7 @@
 <section class="section section--dark" id="projects">
   <div class="section__header reveal">
     <span class="section__number">02</span>
-    <h2 class="section__title">Projects</h2>
+    <h2 class="section__title">{{ t('section.projects') }}</h2>
   </div>
   <div class="projects__grid">
     {% for p in cv.projects %}
@@ -144,7 +155,7 @@
 <section class="section" id="skills">
   <div class="section__header reveal">
     <span class="section__number">03</span>
-    <h2 class="section__title">Skills</h2>
+    <h2 class="section__title">{{ t('section.skills') }}</h2>
   </div>
 
   {% if cv.competencies %}
@@ -162,7 +173,7 @@
 
   {% if cv.education or cv.certifications %}
   <div class="credentials reveal">
-    <div class="credentials__title">Certifications & Education</div>
+    <div class="credentials__title">{{ t('section.credentials') }}</div>
     <div class="credentials__list">
       {% for edu in cv.education or [] %}
       <div class="credential">
@@ -185,14 +196,11 @@
 <section class="section section--dark" id="contact">
   <div class="section__header reveal">
     <span class="section__number">04</span>
-    <h2 class="section__title">Let's Talk</h2>
+    <h2 class="section__title">{{ t('section.contact') }}</h2>
   </div>
   <div class="contact__layout">
     <div class="contact__left reveal">
-      <p class="contact__intro">
-        Open to product and consulting opportunities, collaborations, and interesting conversations.
-        Drop me a line — I typically respond within 24 hours.
-      </p>
+      <p class="contact__intro">{{ t('contact.intro') }}</p>
       <div class="contact__links">
         {% if cv.email %}
           {% set email_parts = cv.email.split('@') %}
@@ -210,17 +218,17 @@
     <form class="contact__form reveal" id="contactForm">
       <div class="form__row">
         <div class="form__field">
-          <label for="name">Name</label>
-          <input type="text" id="name" name="name" placeholder="Your name" required />
+          <label for="name">{{ t('contact.name') }}</label>
+          <input type="text" id="name" name="name" placeholder="{{ t('contact.name_ph') }}" required />
         </div>
         <div class="form__field">
-          <label for="email">Email</label>
-          <input type="email" id="email" name="email" placeholder="your@email.com" required />
+          <label for="email">{{ t('contact.email') }}</label>
+          <input type="email" id="email" name="email" placeholder="{{ t('contact.email_ph') }}" required />
         </div>
       </div>
       <div class="form__field">
-        <label for="message">Message</label>
-        <textarea id="message" name="message" rows="5" placeholder="Tell me about your project or opportunity…" required></textarea>
+        <label for="message">{{ t('contact.message') }}</label>
+        <textarea id="message" name="message" rows="5" placeholder="{{ t('contact.message_ph') }}" required></textarea>
       </div>
       {% if recaptcha_site_key %}
       <div class="form__field" style="margin-top: 1rem;">
@@ -228,7 +236,7 @@
       </div>
       {% endif %}
       <button type="submit" class="form__submit" id="submitBtn">
-        <span class="btn-text">Send message</span>
+        <span class="btn-text">{{ t('contact.submit') }}</span>
         <span class="btn-arrow">→</span>
       </button>
       <div class="form__status" id="formStatus"></div>

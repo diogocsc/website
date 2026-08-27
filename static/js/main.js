@@ -71,11 +71,17 @@ const form = document.getElementById('contactForm');
 if (form) {
   const submitBtn  = document.getElementById('submitBtn');
   const formStatus = document.getElementById('formStatus');
+  const body = document.body;
+  const msgSending = body.dataset.i18nSending || 'Sending…';
+  const msgSubmit = body.dataset.i18nSubmit || 'Send message';
+  const msgSuccess = body.dataset.i18nSuccess || '✓ Message sent — I\'ll be in touch soon.';
+  const msgError = body.dataset.i18nError || 'Something went wrong.';
+  const msgRecaptcha = body.dataset.i18nRecaptcha || 'Please complete the reCAPTCHA.';
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     submitBtn.disabled = true;
-    submitBtn.querySelector('.btn-text').textContent = 'Sending…';
+    submitBtn.querySelector('.btn-text').textContent = msgSending;
     formStatus.textContent = '';
     formStatus.className = 'form__status';
 
@@ -88,7 +94,7 @@ if (form) {
           recaptchaToken = window.grecaptcha.getResponse();
         }
         if (!recaptchaToken) {
-          throw new Error('Please complete the reCAPTCHA.');
+          throw new Error(msgRecaptcha);
         }
       }
 
@@ -104,28 +110,28 @@ if (form) {
       });
       const data = await res.json();
       if (data.success) {
-        formStatus.textContent = '✓ Message sent — I\'ll be in touch soon.';
+        formStatus.textContent = msgSuccess;
         formStatus.classList.add('form__status--success');
         form.reset();
         if (window.grecaptcha && typeof window.grecaptcha.reset === 'function') {
           window.grecaptcha.reset();
         }
       } else {
-        throw new Error(data.error || 'Something went wrong.');
+        throw new Error(data.error || msgError);
       }
     } catch (err) {
       formStatus.textContent = '✕ ' + err.message;
       formStatus.classList.add('form__status--error');
     } finally {
       submitBtn.disabled = false;
-      submitBtn.querySelector('.btn-text').textContent = 'Send message';
+      submitBtn.querySelector('.btn-text').textContent = msgSubmit;
     }
   });
 }
 
 /* ─── ACTIVE NAV LINK ────────────────────────────────────────── */
 const sections   = document.querySelectorAll('section[id]');
-const navAnchors = document.querySelectorAll('.nav__links a');
+const navAnchors = document.querySelectorAll('.nav__links a[href^="#"]');
 window.addEventListener('scroll', () => {
   let current = '';
   sections.forEach(s => { if (window.scrollY >= s.offsetTop - 120) current = s.id; });

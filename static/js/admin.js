@@ -7,36 +7,36 @@ const statusMsg   = document.getElementById('statusMsg');
 const uploadResult = document.getElementById('uploadResult');
 
 /* ─── Browse / Drag ──────────────────────────────────────────── */
-browseBtn.addEventListener('click', () => cvFile.click());
-uploadZone.addEventListener('click', (e) => { if (e.target !== browseBtn) cvFile.click(); });
+if (browseBtn && uploadZone && cvFile) {
+  browseBtn.addEventListener('click', () => cvFile.click());
+  uploadZone.addEventListener('click', (e) => { if (e.target !== browseBtn) cvFile.click(); });
 
-cvFile.addEventListener('change', () => {
-  if (cvFile.files[0]) handleUpload(cvFile.files[0]);
-});
+  cvFile.addEventListener('change', () => {
+    if (cvFile.files[0]) handleUpload(cvFile.files[0]);
+  });
 
-uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
-uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
-uploadZone.addEventListener('drop', (e) => {
-  e.preventDefault();
-  uploadZone.classList.remove('drag-over');
-  const file = e.dataTransfer.files[0];
-  if (file) handleUpload(file);
-});
+  uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+  uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+  uploadZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    uploadZone.classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file) handleUpload(file);
+  });
+}
 
 /* ─── Upload handler ─────────────────────────────────────────── */
 async function handleUpload(file) {
   if (!file.name.endsWith('.docx')) {
-    showResult('Please upload a .docx file.', 'error');
+    showResult(uploadResult, 'Please upload a .docx file.', 'error');
     return;
   }
 
-  // Show progress UI
   uploadResult.hidden = true;
   uploadStatus.hidden = false;
   statusFill.style.width = '0%';
   statusMsg.textContent = 'Uploading…';
 
-  // Animate to 30% during upload
   animateFill(30, 800);
 
   const formData = new FormData();
@@ -44,7 +44,7 @@ async function handleUpload(file) {
 
   try {
     statusMsg.textContent = 'Parsing CV with Ollama…';
-    animateFill(70, 3000);  // slow crawl while waiting for LLM
+    animateFill(70, 3000);
 
     const res = await fetch('/admin/upload', { method: 'POST', body: formData });
     const data = await res.json();
@@ -54,14 +54,14 @@ async function handleUpload(file) {
     uploadStatus.hidden = true;
 
     if (data.success) {
-      showResult('✓ CV parsed and site updated successfully. <a href="/" target="_blank">View site ↗</a>', 'success');
+      showResult(uploadResult, '✓ CV parsed and site updated successfully. <a href="/" target="_blank">View site ↗</a>', 'success');
       setTimeout(() => location.reload(), 1500);
     } else {
-      showResult('✕ ' + (data.error || 'Upload failed.'), 'error');
+      showResult(uploadResult, '✕ ' + (data.error || 'Upload failed.'), 'error');
     }
   } catch (err) {
     uploadStatus.hidden = true;
-    showResult('✕ Network error: ' + err.message, 'error');
+    showResult(uploadResult, '✕ Network error: ' + err.message, 'error');
   }
 }
 
@@ -80,10 +80,11 @@ function animateFill(target, duration) {
 function easeOut(t) { return 1 - Math.pow(1 - t, 3); }
 function sleep(ms)  { return new Promise(r => setTimeout(r, ms)); }
 
-function showResult(html, type) {
-  uploadResult.hidden = false;
-  uploadResult.className = 'admin-alert admin-alert--' + type;
-  uploadResult.innerHTML = html;
+function showResult(el, html, type) {
+  if (!el) return;
+  el.hidden = false;
+  el.className = 'admin-alert admin-alert--' + type;
+  el.innerHTML = html;
 }
 
 /* ─── Sidebar nav active state ───────────────────────────────── */
@@ -93,3 +94,105 @@ document.querySelectorAll('.admin-nav-link').forEach(link => {
     if (this.getAttribute('href').startsWith('#')) this.classList.add('active');
   });
 });
+
+/* ─── Services CRUD ──────────────────────────────────────────── */
+const serviceForm = document.getElementById('serviceForm');
+const servicesResult = document.getElementById('servicesResult');
+const serviceIdInput = document.getElementById('serviceId');
+const titlePt = document.getElementById('titlePt');
+const titleEn = document.getElementById('titleEn');
+const descPt = document.getElementById('descPt');
+const descEn = document.getElementById('descEn');
+const serviceSubmitBtn = document.getElementById('serviceSubmitBtn');
+const serviceCancelBtn = document.getElementById('serviceCancelBtn');
+const serviceFormHeading = document.getElementById('serviceFormHeading');
+
+function resetServiceForm() {
+  serviceIdInput.value = '';
+  serviceForm.reset();
+  serviceFormHeading.textContent = 'Add service';
+  serviceSubmitBtn.textContent = 'Add service';
+  serviceCancelBtn.hidden = true;
+}
+
+function fillServiceForm(svc) {
+  serviceIdInput.value = svc.id || '';
+  titlePt.value = (svc.title && svc.title.pt) || '';
+  titleEn.value = (svc.title && svc.title.en) || '';
+  descPt.value = (svc.description && svc.description.pt) || '';
+  descEn.value = (svc.description && svc.description.en) || '';
+  serviceFormHeading.textContent = 'Edit service';
+  serviceSubmitBtn.textContent = 'Save changes';
+  serviceCancelBtn.hidden = false;
+  serviceForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+if (serviceCancelBtn) {
+  serviceCancelBtn.addEventListener('click', resetServiceForm);
+}
+
+document.querySelectorAll('.js-edit-service').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const item = btn.closest('.service-admin-item');
+    const raw = item.querySelector('.service-admin-item__data');
+    if (!raw) return;
+    try {
+      fillServiceForm(JSON.parse(raw.textContent));
+    } catch (err) {
+      showResult(servicesResult, '✕ Could not load service data.', 'error');
+    }
+  });
+});
+
+document.querySelectorAll('.js-delete-service').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const item = btn.closest('.service-admin-item');
+    const id = item && item.dataset.id;
+    if (!id) return;
+    if (!confirm('Delete this service?')) return;
+    try {
+      const res = await fetch('/admin/services/' + encodeURIComponent(id), { method: 'DELETE' });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Delete failed.');
+      showResult(servicesResult, '✓ Service deleted.', 'success');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      showResult(servicesResult, '✕ ' + err.message, 'error');
+    }
+  });
+});
+
+if (serviceForm) {
+  serviceForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const payload = {
+      title: { pt: titlePt.value.trim(), en: titleEn.value.trim() },
+      description: { pt: descPt.value.trim(), en: descEn.value.trim() },
+    };
+    if (!payload.title.pt && !payload.title.en) {
+      showResult(servicesResult, '✕ Title is required (PT or EN).', 'error');
+      return;
+    }
+    if (!payload.description.pt && !payload.description.en) {
+      showResult(servicesResult, '✕ Description is required (PT or EN).', 'error');
+      return;
+    }
+    const id = serviceIdInput.value.trim();
+    serviceSubmitBtn.disabled = true;
+    try {
+      const res = await fetch(id ? '/admin/services/' + encodeURIComponent(id) : '/admin/services', {
+        method: id ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!data.success) throw new Error(data.error || 'Save failed.');
+      showResult(servicesResult, id ? '✓ Service updated.' : '✓ Service added.', 'success');
+      setTimeout(() => location.reload(), 700);
+    } catch (err) {
+      showResult(servicesResult, '✕ ' + err.message, 'error');
+    } finally {
+      serviceSubmitBtn.disabled = false;
+    }
+  });
+}

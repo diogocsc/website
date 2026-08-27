@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin — CV Manager</title>
+  <title>Admin — Site Manager</title>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}">
@@ -18,7 +18,9 @@
       <nav class="admin-sidebar__nav">
         <a href="#upload" class="admin-nav-link active">Upload CV</a>
         <a href="#preview" class="admin-nav-link">Preview Data</a>
+        <a href="#services" class="admin-nav-link">Services</a>
         <a href="/" target="_blank" class="admin-nav-link">View Site ↗</a>
+        <a href="/services" target="_blank" class="admin-nav-link">View Services ↗</a>
       </nav>
       <a href="/admin/logout" class="admin-sidebar__logout">Sign out</a>
     </aside>
@@ -27,8 +29,8 @@
     <main class="admin-main">
 
       <header class="admin-header">
-        <h1 class="admin-header__title">CV Manager</h1>
-        <p class="admin-header__sub">Upload your CV to automatically update the portfolio site.</p>
+        <h1 class="admin-header__title">Site Manager</h1>
+        <p class="admin-header__sub">Manage CV content and public services.</p>
       </header>
 
       <!-- Upload section -->
@@ -110,6 +112,71 @@
         {% else %}
         <div class="admin-empty">No CV data yet. Upload a .docx above to get started.</div>
         {% endif %}
+      </section>
+
+      <!-- Services -->
+      <section class="admin-section" id="services">
+        <h2 class="admin-section__title">
+          Services
+          <span class="admin-badge" id="servicesCount">{{ services|length }}</span>
+        </h2>
+
+        <div class="admin-alert" id="servicesResult" hidden></div>
+
+        <div class="services-admin-list" id="servicesList">
+          {% for svc in services %}
+          <article class="service-admin-item" data-id="{{ svc.id }}">
+            <div class="service-admin-item__head">
+              <div>
+                <div class="service-admin-item__title">{{ svc.title.pt or svc.title.en }}</div>
+                <div class="service-admin-item__sub">
+                  <span class="cv-preview__mono">{{ svc.slug }}</span>
+                  {% if svc.title.en and svc.title.pt != svc.title.en %}
+                  <span>· EN: {{ svc.title.en }}</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="service-admin-item__actions">
+                <button type="button" class="admin-btn admin-btn--ghost js-edit-service">Edit</button>
+                <button type="button" class="admin-btn admin-btn--danger js-delete-service">Delete</button>
+              </div>
+            </div>
+            <script type="application/json" class="service-admin-item__data">{{ svc | tojson }}</script>
+          </article>
+          {% else %}
+          <div class="admin-empty" id="servicesEmpty">No services yet. Add one below.</div>
+          {% endfor %}
+        </div>
+
+        <div class="service-form-wrap">
+          <h3 class="service-form__heading" id="serviceFormHeading">Add service</h3>
+          <form class="service-form" id="serviceForm">
+            <input type="hidden" id="serviceId" value="" />
+            <div class="form__row">
+              <div class="form__field">
+                <label for="titlePt">Title (PT)</label>
+                <input type="text" id="titlePt" name="title_pt" placeholder="Análise de Negócio" />
+              </div>
+              <div class="form__field">
+                <label for="titleEn">Title (EN)</label>
+                <input type="text" id="titleEn" name="title_en" placeholder="Business Analysis" />
+              </div>
+            </div>
+            <div class="form__field">
+              <label for="descPt">Description (PT)</label>
+              <textarea id="descPt" name="desc_pt" rows="8" placeholder="Descrição em português. Markdown simples: **negrito**, listas com - "></textarea>
+            </div>
+            <div class="form__field">
+              <label for="descEn">Description (EN)</label>
+              <textarea id="descEn" name="desc_en" rows="8" placeholder="English description. Simple markdown: **bold**, lists with - "></textarea>
+            </div>
+            <p class="service-form__hint">Use <code>{email}</code> to insert the contact email from the CV. Supports <code>**bold**</code> and <code>-</code> lists.</p>
+            <div class="service-form__actions">
+              <button type="submit" class="admin-btn" id="serviceSubmitBtn">Add service</button>
+              <button type="button" class="admin-btn admin-btn--ghost" id="serviceCancelBtn" hidden>Cancel</button>
+            </div>
+          </form>
+        </div>
       </section>
 
     </main>

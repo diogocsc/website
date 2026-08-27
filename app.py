@@ -1,11 +1,21 @@
 import os
 import json
 import requests
-from flask import Flask, render_template, request, jsonify, redirect, url_for, session
+from flask import Flask, render_template, request, jsonify, redirect, url_for, session, make_response
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
 from flask_mail import Mail, Message
 from cv_parser import parse_cv_with_ollama
+from i18n import DEFAULT_LANG, normalize_lang, t, pick_localized
+from services import (
+    load_services,
+    create_service,
+    update_service,
+    delete_service,
+    get_service,
+    render_description_html,
+    excerpt,
+)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 load_dotenv(os.path.join(BASE_DIR, ".env"), override=True)
@@ -48,12 +58,82 @@ def save_cv_data(data):
     with open(DATA_FILE, 'w', encoding='utf-8') as f:
         json.dump(data, f, ensure_ascii=False, indent=2)
 
+
+def resolve_lang():
+    """Prefer ?lang=, then cookie, then default."""
+    qs = request.args.get('lang')
+    if qs:
+        return normalize_lang(qs)
+    cookie = request.cookies.get('lang')
+    if cookie:
+        return normalize_lang(cookie)
+    return DEFAULT_LANG
+
+
+def apply_lang_cookie(response, lang):
+    response.set_cookie('lang', lang, max_age=60 * 60 * 24 * 365, samesite='Lax')
+    return response
+
+
+def localized_services(lang, email=None):
+    result = []
+    for svc in load_services():
+        title = pick_localized(svc.get('title'), lang)
+        description = pick_localized(svc.get('description'), lang)
+        result.append({
+            'id': svc['id'],
+            'slug': svc['slug'],
+            'title': title,
+            'description': description,
+            'excerpt': excerpt(description),
+            'html': render_description_html(description, email=email),
+        })
+    return result
+
+
 # ── Public routes ───────────────────────────────────────────────
 
 @app.route('/')
 def index():
+    lang = resolve_lang()
     cv = load_cv_data()
-    return render_template('index.html', cv=cv, recaptcha_site_key=RECAPTCHA_SITE_KEY)
+    html = render_template(
+        'index.html',
+        cv=cv,
+        lang=lang,
+        t=lambda key, **kw: t(lang, key, **kw),
+        recaptcha_site_key=RECAPTCHA_SITE_KEY,
+        has_services=bool(load_services()),
+    )
+    return apply_lang_cookie(make_response(html), lang)
+
+
+@app.route('/services')
+def services_page():
+    lang = resolve_lang()
+    cv = load_cv_data()
+    email = (cv or {}).get('email')
+    services = localized_services(lang, email=email)
+    html = render_template(
+        'services.html',
+        cv=cv,
+        lang=lang,
+        t=lambda key, **kw: t(lang, key, **kw),
+        services=services,
+    )
+    return apply_lang_cookie(make_response(html), lang)
+
+
+@app.route('/set-lang/<lang>')
+def set_lang(lang):
+    lang = normalize_lang(lang)
+    next_url = request.args.get('next') or request.referrer or url_for('index')
+    # Avoid open redirects
+    if not next_url.startswith('/') or next_url.startswith('//'):
+        next_url = url_for('index')
+    resp = make_response(redirect(next_url))
+    return apply_lang_cookie(resp, lang)
+
 
 @app.route('/contact', methods=['POST'])
 def contact():
@@ -116,7 +196,8 @@ def admin():
     if not session.get('admin'):
         return redirect(url_for('admin_login'))
     cv = load_cv_data()
-    return render_template('admin.html', cv=cv)
+    services = load_services()
+    return render_template('admin.html', cv=cv, services=services)
 
 @app.route('/admin/login', methods=['GET', 'POST'])
 def admin_login():
@@ -187,7 +268,61 @@ def admin_cv_data():
         return jsonify({'error': 'Unauthorized'}), 401
     return jsonify(load_cv_data() or {})
 
+
+@app.route('/admin/services', methods=['GET'])
+def admin_services_list():
+    if not session.get('admin'):
+        return jsonify({'error': 'Unauthorized'}), 401
+    return jsonify({'services': load_services()})
+
+
+@app.route('/admin/services', methods=['POST'])
+def admin_services_create():
+    if not session.get('admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+    data = request.get_json(silent=True) or {}
+    title = data.get('title') or {}
+    description = data.get('description') or {}
+    if isinstance(title, str):
+        title = {'pt': title, 'en': title}
+    if isinstance(description, str):
+        description = {'pt': description, 'en': description}
+    if not (title.get('pt') or title.get('en')):
+        return jsonify({'success': False, 'error': 'Title is required (PT or EN).'}), 400
+    if not (description.get('pt') or description.get('en')):
+        return jsonify({'success': False, 'error': 'Description is required (PT or EN).'}), 400
+    service = create_service(title, description, slug=data.get('slug'))
+    return jsonify({'success': True, 'service': service})
+
+
+@app.route('/admin/services/<service_id>', methods=['PUT'])
+def admin_services_update(service_id):
+    if not session.get('admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+    data = request.get_json(silent=True) or {}
+    service = update_service(
+        service_id,
+        title=data.get('title'),
+        description=data.get('description'),
+        slug=data.get('slug'),
+    )
+    if not service:
+        return jsonify({'success': False, 'error': 'Service not found.'}), 404
+    return jsonify({'success': True, 'service': service})
+
+
+@app.route('/admin/services/<service_id>', methods=['DELETE'])
+def admin_services_delete(service_id):
+    if not session.get('admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+    if not delete_service(service_id):
+        return jsonify({'success': False, 'error': 'Service not found.'}), 404
+    return jsonify({'success': True})
+
+
 if __name__ == '__main__':
+    # Ensure default services exist on first run
+    load_services()
     host = os.environ.get('HOST', '127.0.0.1')
     port = int(os.environ.get('PORT', '5000'))
     app.run(host=host, port=port, debug=True)
