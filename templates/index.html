@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo.png') }}">
   <script src="https://www.google.com/recaptcha/api.js" async defer></script>
 </head>
 <body data-lang="{{ lang }}"
@@ -28,7 +29,9 @@
 
 <!-- ── NAV ──────────────────────────────────────────────────── -->
 <nav class="nav" id="nav">
-  <a href="/" class="nav__logo">{{ cv.name.split()[0][0] }}{{ cv.name.split()[-1][0] }}</a>
+  <a href="/" class="nav__logo" aria-label="Diogo Cordeiro">
+    <img src="{{ url_for('static', filename='img/logo.png') }}" alt="Diogo Cordeiro" class="nav__logo-img" height="52" />
+  </a>
   <ul class="nav__links">
     <li><a href="#about">{{ t('nav.about') }}</a></li>
     {% if cv.experience %}<li><a href="#experience">{{ t('nav.experience') }}</a></li>{% endif %}
