@@ -159,12 +159,20 @@ ul { list-style: none; }
 /* ─── TIMELINE ───────────────────────────────────────────────── */
 .timeline { display: flex; flex-direction: column; }
 .timeline__item {
-  display: grid; grid-template-columns: 180px 1fr; gap: 2rem;
+  display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 2rem;
   padding: 2.5rem 0; border-bottom: 1px solid var(--rule);
+  align-items: start;
 }
 .timeline__item:first-child { border-top: 1px solid var(--rule); }
-.timeline__date { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; color: var(--ink-muted); white-space: nowrap; padding-top: 0.2rem; }
-.timeline__role { font-size: 1rem; font-weight: 500; margin-bottom: 0.25rem; }
+.timeline__meta { min-width: 0; }
+.timeline__date {
+  display: block;
+  font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em;
+  color: var(--ink-muted); line-height: 1.45; padding-top: 0.2rem;
+  white-space: normal; overflow-wrap: anywhere; word-break: break-word;
+}
+.timeline__content { min-width: 0; }
+.timeline__role { font-size: 1rem; font-weight: 500; margin-bottom: 0.25rem; line-height: 1.35; }
 .timeline__company { font-family: var(--font-display); font-size: 1.1rem; color: var(--accent); margin-bottom: 1rem; font-style: italic; }
 .timeline__bullets li {
   font-size: 0.88rem; color: var(--ink-soft); line-height: 1.65;
