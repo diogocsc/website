@@ -126,18 +126,6 @@ ul { list-style: none; }
 .hero__meta a { border-bottom: 1px solid var(--accent); padding-bottom: 1px; transition: color 0.2s; }
 .hero__meta a:hover { color: var(--ink); }
 .sep { opacity: 0.4; }
-.hero__scroll {
-  display: flex; align-items: center; gap: 1rem; margin-top: 4rem;
-  font-family: var(--font-mono); font-size: 0.68rem;
-  letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted);
-}
-.hero__scroll-line {
-  width: 60px; height: 1px; background: var(--accent);
-  transform-origin: left;
-  animation: lineGrow 1.5s var(--ease-out) 1s both;
-}
-@keyframes lineGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-
 /* ─── SECTIONS ───────────────────────────────────────────────── */
 .section { padding: 7rem 3rem; max-width: 1200px; margin: 0 auto; }
 .section--dark {
