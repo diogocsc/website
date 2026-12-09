@@ -27,8 +27,9 @@ if (browseBtn && uploadZone && cvFile) {
 
 /* ─── Upload handler ─────────────────────────────────────────── */
 async function handleUpload(file) {
-  if (!file.name.endsWith('.docx')) {
-    showResult(uploadResult, 'Please upload a .docx file.', 'error');
+  const lower = file.name.toLowerCase();
+  if (!lower.endsWith('.docx') && !lower.endsWith('.pdf')) {
+    showResult(uploadResult, 'Please upload a .docx or .pdf file.', 'error');
     return;
   }
 
@@ -43,7 +44,7 @@ async function handleUpload(file) {
   formData.append('cv_file', file);
 
   try {
-    statusMsg.textContent = 'Parsing CV with Ollama…';
+    statusMsg.textContent = 'Parsing CV with Cursor…';
     animateFill(70, 3000);
 
     const res = await fetch('/admin/upload', { method: 'POST', body: formData });

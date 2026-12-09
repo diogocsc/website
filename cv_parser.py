@@ -1,31 +1,26 @@
 """
 cv_parser.py
-Extracts text from a .docx file, sends it to Ollama Cloud (gpt-oss:120b),
+Extracts text from a .docx or .pdf file, sends it to a Cursor SDK agent,
 and returns a structured JSON object representing the CV.
-
-Ollama Cloud integration matches ai_service.py from BridgeSpace:
-  - Base URL : https://ollama.com
-  - Endpoint : /api/generate  (streaming, line-by-line)
-  - Auth     : Authorization: Bearer <OLLAMA_API_KEY>
-  - Model    : gpt-oss:120b
 """
 
+import asyncio
 import json
 import logging
 import os
 import re
 
-import requests
+from cursor_sdk import AgentOptions, CursorAgentError, LocalAgentOptions
+from cursor_sdk.asyncio import AsyncAgent, AsyncClient
 
 logger = logging.getLogger(__name__)
 
-OLLAMA_BASE_URL = os.environ.get('OLLAMA_URL', 'https://ollama.com')
-OLLAMA_MODEL    = os.environ.get('OLLAMA_MODEL', 'gpt-oss:120b')
-OLLAMA_API_KEY  = os.environ.get('OLLAMA_API_KEY', '')
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # ── JSON schema prompt ────────────────────────────────────────────────────────
 
-PROMPT_TEMPLATE = """You are a CV parser. Given the raw text of a CV/resume below, extract ALL information and return it as a single valid JSON object.
+PROMPT_TEMPLATE = """You are a CV parser. Do not read, write, or modify any files. Do not use tools.
+Given the raw text of a CV/resume below, extract ALL information and return it as a single valid JSON object.
 
 RULES:
 - Return ONLY the raw JSON object — no markdown, no code fences, no explanation
@@ -83,44 +78,94 @@ JSON:"""
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _headers() -> dict:
-    return {
-        "Content-Type": "application/json",
-        "Authorization": f"Bearer {OLLAMA_API_KEY}",
-    }
+def _cursor_credentials():
+    api_key = os.environ.get('CURSOR_API_KEY', '').strip()
+    model = os.environ.get('CURSOR_MODEL', 'composer-2.5').strip() or 'composer-2.5'
+    if not api_key:
+        raise RuntimeError(
+            'CURSOR_API_KEY is not configured. '
+            'Set it in .env (Cursor Dashboard → Integrations / API Keys).'
+        )
+    return api_key, model
 
 
-def _ask(prompt: str, max_retries: int = 2) -> str:
-    """Stream a generate call to Ollama Cloud and return the full response text."""
-    payload = {"model": OLLAMA_MODEL, "prompt": prompt}
+async def _ask_async(prompt: str) -> str:
+    """
+    Async Cursor SDK path — required on native Windows.
+    The sync Agent.prompt() bridge discovery uses selectors.select() on pipes,
+    which raises WinError 10038 on Windows.
+    """
+    api_key, model = _cursor_credentials()
+    try:
+        async with await AsyncClient.launch_bridge(workspace=BASE_DIR) as client:
+            result = await AsyncAgent.prompt(
+                prompt,
+                AgentOptions(
+                    api_key=api_key,
+                    model=model,
+                    local=LocalAgentOptions(cwd=BASE_DIR),
+                ),
+                client=client,
+            )
+    except CursorAgentError as exc:
+        raise RuntimeError(
+            f'Cursor SDK failed to start: {exc.message} '
+            f'(retryable={exc.is_retryable})'
+        ) from exc
 
-    for attempt in range(max_retries + 1):
-        try:
-            full_response = ""
-            with requests.post(
-                f"{OLLAMA_BASE_URL}/api/generate",
-                headers=_headers(),
-                json=payload,
-                stream=True,
-                timeout=180,
-            ) as r:
-                r.raise_for_status()
-                for line in r.iter_lines():
-                    if line:
-                        try:
-                            data = json.loads(line.decode("utf-8"))
-                            if "response" in data:
-                                full_response += data["response"]
-                        except json.JSONDecodeError:
-                            continue
-            return full_response.strip()
+    if result.status == 'error':
+        raise RuntimeError(f'Cursor SDK run failed (id={result.id}).')
+    if result.status == 'cancelled':
+        raise RuntimeError('Cursor SDK run was cancelled.')
 
-        except requests.exceptions.RequestException as exc:
-            logger.warning("Ollama Cloud attempt %d/%d failed: %s", attempt + 1, max_retries + 1, exc)
-            if attempt == max_retries:
-                raise RuntimeError(f"Ollama Cloud request failed after {max_retries + 1} attempts: {exc}") from exc
+    text = (result.result or '').strip()
+    if not text:
+        raise RuntimeError('Cursor SDK returned an empty response.')
+    return text
 
-    return ""
+
+def _ask(prompt: str) -> str:
+    """Run a one-shot Cursor SDK agent prompt and return the assistant text."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(_ask_async(prompt))
+
+    # Flask is sync, but if somehow called from an async context, isolate the loop.
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(lambda: asyncio.run(_ask_async(prompt))).result()
+
+
+def _parse_json_response(raw: str) -> dict:
+    clean = raw.strip()
+    # Prefer fenced JSON if present
+    fenced = re.search(r'```(?:json)?\s*([\s\S]*?)\s*```', clean)
+    if fenced:
+        clean = fenced.group(1).strip()
+    else:
+        clean = re.sub(r'^```(?:json)?\s*', '', clean)
+        clean = re.sub(r'\s*```$', '', clean.strip())
+
+    # Fallback: first {...} object in the text
+    if not clean.startswith('{'):
+        start = clean.find('{')
+        end = clean.rfind('}')
+        if start != -1 and end != -1 and end > start:
+            clean = clean[start:end + 1]
+
+    try:
+        data = json.loads(clean)
+    except json.JSONDecodeError as exc:
+        raise ValueError(
+            f'Cursor SDK returned invalid JSON: {exc}\n\n'
+            f'Raw response (first 500 chars):\n{raw[:500]}'
+        ) from exc
+
+    if not isinstance(data, dict):
+        raise ValueError('Cursor SDK JSON root must be an object.')
+    return data
 
 
 # ── Public API ────────────────────────────────────────────────────────────────
@@ -130,34 +175,53 @@ def extract_text_from_docx(filepath: str) -> str:
     try:
         from docx import Document
     except ImportError:
-        raise RuntimeError("python-docx is not installed. Run: pip install python-docx")
+        raise RuntimeError('python-docx is not installed. Run: pip install python-docx')
 
     doc = Document(filepath)
     paragraphs = [para.text.strip() for para in doc.paragraphs if para.text.strip()]
     return '\n'.join(paragraphs)
 
 
-def parse_cv_with_ollama(filepath: str) -> dict:
+def extract_text_from_pdf(filepath: str) -> str:
+    """Extract plain text from a .pdf using pypdf."""
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        raise RuntimeError('pypdf is not installed. Run: pip install pypdf')
+
+    reader = PdfReader(filepath)
+    pages = []
+    for page in reader.pages:
+        text = (page.extract_text() or '').strip()
+        if text:
+            pages.append(text)
+    return '\n\n'.join(pages)
+
+
+def extract_text(filepath: str) -> str:
+    """Extract plain text from a supported CV file (.docx or .pdf)."""
+    ext = os.path.splitext(filepath)[1].lower()
+    if ext == '.docx':
+        return extract_text_from_docx(filepath)
+    if ext == '.pdf':
+        return extract_text_from_pdf(filepath)
+    raise ValueError('Unsupported file type. Please upload a .docx or .pdf file.')
+
+
+def parse_cv_with_cursor(filepath: str) -> dict:
     """
-    1. Extract plain text from the .docx
-    2. Send to Ollama Cloud via /api/generate (streaming)
-    3. Parse the streamed response as JSON and return
+    1. Extract plain text from the .docx / .pdf
+    2. Send to Cursor SDK via Agent.prompt (one-shot)
+    3. Parse the response as JSON and return
     """
-    raw_text = extract_text_from_docx(filepath)
+    raw_text = extract_text(filepath)
     if not raw_text.strip():
-        raise ValueError("Could not extract any text from the uploaded file.")
+        raise ValueError('Could not extract any text from the uploaded file.')
 
     prompt = PROMPT_TEMPLATE.format(cv_text=raw_text)
     raw = _ask(prompt)
+    return _parse_json_response(raw)
 
-    # Strip any accidental markdown code fences
-    clean = re.sub(r'^```(?:json)?\s*', '', raw.strip())
-    clean = re.sub(r'\s*```$', '', clean.strip())
 
-    try:
-        return json.loads(clean)
-    except json.JSONDecodeError as exc:
-        raise ValueError(
-            f"Ollama returned invalid JSON: {exc}\n\n"
-            f"Raw response (first 500 chars):\n{clean[:500]}"
-        ) from exc
+# Backwards-compatible alias used by older call sites
+parse_cv_with_ollama = parse_cv_with_cursor

@@ -4,8 +4,12 @@ import requests
 from flask import Flask, render_template, request, jsonify, redirect, url_for, session, make_response
 from werkzeug.utils import secure_filename
 from dotenv import load_dotenv
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"), override=True)
+
 from flask_mail import Mail, Message
-from cv_parser import parse_cv_with_ollama
+from cv_parser import parse_cv_with_cursor
 from i18n import DEFAULT_LANG, normalize_lang, t, pick_localized
 from services import (
     load_services,
@@ -17,15 +21,12 @@ from services import (
     excerpt,
 )
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-load_dotenv(os.path.join(BASE_DIR, ".env"), override=True)
-
 app = Flask(__name__)
 app.secret_key = os.environ.get('SECRET_KEY', 'change-me-in-production')
 
 UPLOAD_FOLDER = 'uploads'
 DATA_FILE = 'data/cv.json'
-ALLOWED_EXTENSIONS = {'docx'}
+ALLOWED_EXTENSIONS = {'docx', 'pdf'}
 ADMIN_PASSWORD = os.environ.get('ADMIN_PASSWORD', 'admin123')
 RECAPTCHA_SITE_KEY = os.environ.get('RECAPTCHA_SITE_KEY')
 RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY')
@@ -248,7 +249,7 @@ def admin_upload():
 
     file = request.files['cv_file']
     if file.filename == '' or not allowed_file(file.filename):
-        return jsonify({'success': False, 'error': 'Please upload a .docx file.'}), 400
+        return jsonify({'success': False, 'error': 'Please upload a .docx or .pdf file.'}), 400
 
     os.makedirs(UPLOAD_FOLDER, exist_ok=True)
     filename = secure_filename(file.filename)
@@ -256,7 +257,7 @@ def admin_upload():
     file.save(filepath)
 
     try:
-        cv_data = parse_cv_with_ollama(filepath)
+        cv_data = parse_cv_with_cursor(filepath)
         existing = load_cv_data() or {}
         # Keep manually edited contact email unless the new CV provides one
         if existing.get('email') and not cv_data.get('email'):

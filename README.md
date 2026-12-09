@@ -1,19 +1,19 @@
 # diogocordeiro.pt
 
-A Flask-based diogocordeiro.pt that updates automatically when you upload a `.docx` file. The admin panel parses the document with **Ollama Cloud** (e.g. `gpt-oss:120b`) and saves structured data; the public site renders it with a clean, responsive layout. Admin login is protected with **Google reCAPTCHA v2**.
+A Flask-based diogocordeiro.pt that updates automatically when you upload a `.docx` or `.pdf` file. The admin panel parses the document with the **Cursor SDK** (`composer-2.5` by default) and saves structured data; the public site renders it with a clean, responsive layout. Admin login is protected with **Google reCAPTCHA v2**.
 
 ## Project structure
 
 ```
 website/
 ├── app.py                 # Flask app and routes
-├── cv_parser.py            # .docx → JSON via Ollama Cloud
+├── cv_parser.py            # .docx / .pdf → JSON via Cursor SDK
 ├── requirements.txt
 ├── Dockerfile              # For Docker / docker-compose
 ├── .env.example            # Copy to .env and fill in
 ├── data/
 │   └── cv.json             # Generated CV data (create via admin upload)
-├── uploads/                # Temporary .docx storage
+├── uploads/                # Temporary CV uploads
 ├── templates/
 │   ├── index.html          # Public CV + contact form
 │   ├── admin.html          # Admin dashboard (upload, preview)
@@ -48,14 +48,13 @@ Edit `.env`:
 |----------|-------------|
 | `SECRET_KEY` | Flask session secret (long random string) |
 | `ADMIN_PASSWORD` | Password for `/admin` login |
-| `OLLAMA_API_KEY` | Ollama Cloud API key for CV parsing |
-| `OLLAMA_MODEL` | Model name (e.g. `gpt-oss:120b`) |
+| `CURSOR_API_KEY` | Cursor API key for CV parsing ([Dashboard → Integrations](https://cursor.com/dashboard/integrations)) |
+| `CURSOR_MODEL` | Model id (default: `composer-2.5`) |
 | `RECAPTCHA_SITE_KEY` | Google reCAPTCHA v2 site key |
 | `RECAPTCHA_SECRET_KEY` | Google reCAPTCHA v2 secret key |
 
 Optional:
 
-- `OLLAMA_URL` — Ollama API base URL (default: `https://ollama.com`)
 - `HOST` — Bind host (default: `127.0.0.1`; use `0.0.0.0` in Docker)
 - `PORT` — Port (default: `5000`)
 
@@ -96,12 +95,12 @@ The Dockerfile sets `HOST=0.0.0.0` and `PORT=5000` so the app is reachable from 
 ## How it works
 
 1. **Public site** — Renders `data/cv.json` (about, experience, projects, skills, contact). If no CV is uploaded, it shows an empty state with a link to the admin panel.
-2. **Admin** — Log in at `/admin/login` (password + reCAPTCHA v2). Then upload a `.docx` CV; the app sends the text to Ollama, gets structured JSON, and writes it to `data/cv.json`. The public site updates on the next request.
+2. **Admin** — Log in at `/admin/login` (password + reCAPTCHA v2). Then upload a `.docx` or `.pdf` CV; the app sends the text to the Cursor SDK, gets structured JSON, and writes it to `data/cv.json`. The public site updates on the next request.
 3. **Contact form** — POSTs to `/contact` (endpoint is ready; plug in your own mail or API).
 
 ## Updating your CV
 
-Go to `/admin`, sign in, and upload a new `.docx`. The site updates immediately; no redeploy needed (unless you run in a fresh container without a volume for `data/`).
+Go to `/admin`, sign in, and upload a new `.docx` or `.pdf`. The site updates immediately; no redeploy needed (unless you run in a fresh container without a volume for `data/`).
 
 ## Deployment notes
 
