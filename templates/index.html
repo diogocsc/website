@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% if cv %}{{ cv.name }} — {{ cv.title }}{% else %}diogocordeiro.pt{% endif %}</title>
+  <title>{% if cv and cv.name %}{% if cv.title and cv.title|string|lower not in ['none', 'null', ''] %}{{ cv.name }} — {{ cv.title }}{% else %}{{ cv.name }}{% endif %}{% else %}diogocordeiro.pt{% endif %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=DM+Sans:wght@300;400;500&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -52,7 +52,9 @@
 
 <!-- ── HERO ─────────────────────────────────────────────────── -->
 <section class="hero" id="about">
+  {% if cv.title and cv.title|string|lower not in ['none', 'null', ''] %}
   <div class="hero__label reveal">{{ cv.title }}</div>
+  {% endif %}
   <h1 class="hero__name reveal">
     {% set parts = cv.name.split() %}
     <span class="hero__first">{{ parts[0] }}</span>

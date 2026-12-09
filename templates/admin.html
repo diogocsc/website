@@ -67,7 +67,7 @@
 
           <div class="cv-preview__block">
             <div class="cv-preview__label">Identity</div>
-            <div class="cv-preview__value">{{ cv.name }} · {{ cv.title }}</div>
+            <div class="cv-preview__value">{{ cv.name }}{% if cv.title and cv.title|string|lower not in ['none', 'null', ''] %} · {{ cv.title }}{% endif %}</div>
             <div class="cv-preview__sub">{{ cv.location }} · {{ cv.email }}</div>
           </div>
 

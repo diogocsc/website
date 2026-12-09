@@ -208,6 +208,22 @@ def extract_text(filepath: str) -> str:
     raise ValueError('Unsupported file type. Please upload a .docx or .pdf file.')
 
 
+def _clean_cv_data(data: dict) -> dict:
+    """Normalize null-like string fields from the model response."""
+    for key in ('name', 'title', 'location', 'email', 'phone', 'website', 'summary', 'volunteer'):
+        value = data.get(key)
+        if value is None:
+            data[key] = None
+            continue
+        if isinstance(value, str):
+            cleaned = value.strip()
+            if cleaned.lower() in ('', 'none', 'null', 'n/a', 'na'):
+                data[key] = None
+            else:
+                data[key] = cleaned
+    return data
+
+
 def parse_cv_with_cursor(filepath: str) -> dict:
     """
     1. Extract plain text from the .docx / .pdf
@@ -220,7 +236,7 @@ def parse_cv_with_cursor(filepath: str) -> dict:
 
     prompt = PROMPT_TEMPLATE.format(cv_text=raw_text)
     raw = _ask(prompt)
-    return _parse_json_response(raw)
+    return _clean_cv_data(_parse_json_response(raw))
 
 
 # Backwards-compatible alias used by older call sites
