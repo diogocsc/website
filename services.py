@@ -223,6 +223,25 @@ def delete_service(service_id):
     return True
 
 
+def reorder_services(ordered_ids):
+    """Persist services in the given id order. Unknown ids are ignored; missing ids appended."""
+    if not isinstance(ordered_ids, list):
+        raise ValueError('ordered_ids must be a list')
+    services = load_services()
+    by_id = {s['id']: s for s in services}
+    ordered = []
+    seen = set()
+    for sid in ordered_ids:
+        if sid in by_id and sid not in seen:
+            ordered.append(by_id[sid])
+            seen.add(sid)
+    for svc in services:
+        if svc['id'] not in seen:
+            ordered.append(svc)
+    save_services(ordered)
+    return ordered
+
+
 def render_description_html(text, email=None):
     """Lightweight markdown-ish rendering for service descriptions."""
     if not text:

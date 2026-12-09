@@ -136,6 +136,7 @@ if (emailForm) {
 /* ─── Services CRUD ──────────────────────────────────────────── */
 const serviceForm = document.getElementById('serviceForm');
 const servicesResult = document.getElementById('servicesResult');
+const servicesList = document.getElementById('servicesList');
 const serviceIdInput = document.getElementById('serviceId');
 const titlePt = document.getElementById('titlePt');
 const titleEn = document.getElementById('titleEn');
@@ -144,6 +145,77 @@ const descEn = document.getElementById('descEn');
 const serviceSubmitBtn = document.getElementById('serviceSubmitBtn');
 const serviceCancelBtn = document.getElementById('serviceCancelBtn');
 const serviceFormHeading = document.getElementById('serviceFormHeading');
+
+/* ─── Services drag & drop reorder ───────────────────────────── */
+let dragItem = null;
+let reorderSaving = false;
+
+async function saveServicesOrder() {
+  if (!servicesList || reorderSaving) return;
+  const ids = [...servicesList.querySelectorAll('.service-admin-item')].map(el => el.dataset.id).filter(Boolean);
+  if (ids.length < 2) return;
+  reorderSaving = true;
+  try {
+    const res = await fetch('/admin/services/reorder', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ order: ids }),
+    });
+    const data = await res.json();
+    if (!data.success) throw new Error(data.error || 'Reorder failed.');
+    showResult(servicesResult, '✓ Order saved.', 'success');
+  } catch (err) {
+    showResult(servicesResult, '✕ ' + err.message, 'error');
+  } finally {
+    reorderSaving = false;
+  }
+}
+
+if (servicesList) {
+  servicesList.querySelectorAll('.service-admin-item').forEach(item => {
+    item.addEventListener('dragstart', (e) => {
+      // Don't start drag from Edit/Delete buttons
+      if (e.target.closest('.service-admin-item__actions') || e.target.closest('button.js-edit-service') || e.target.closest('button.js-delete-service')) {
+        e.preventDefault();
+        return;
+      }
+      dragItem = item;
+      item.classList.add('is-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', item.dataset.id || '');
+    });
+
+    item.addEventListener('dragend', () => {
+      item.classList.remove('is-dragging');
+      servicesList.querySelectorAll('.service-admin-item').forEach(el => el.classList.remove('is-drag-over'));
+      dragItem = null;
+      saveServicesOrder();
+    });
+
+    item.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      if (!dragItem || dragItem === item) return;
+      const rect = item.getBoundingClientRect();
+      const before = e.clientY < rect.top + rect.height / 2;
+      item.classList.add('is-drag-over');
+      if (before) {
+        servicesList.insertBefore(dragItem, item);
+      } else {
+        servicesList.insertBefore(dragItem, item.nextSibling);
+      }
+    });
+
+    item.addEventListener('dragleave', () => {
+      item.classList.remove('is-drag-over');
+    });
+
+    item.addEventListener('drop', (e) => {
+      e.preventDefault();
+      item.classList.remove('is-drag-over');
+    });
+  });
+}
 
 function resetServiceForm() {
   serviceIdInput.value = '';

@@ -143,12 +143,16 @@
         </h2>
 
         <div class="admin-alert" id="servicesResult" hidden></div>
+        {% if services %}
+        <p class="service-form__hint" style="margin-bottom:1rem;">Drag services to change the order on the public page.</p>
+        {% endif %}
 
         <div class="services-admin-list" id="servicesList">
           {% for svc in services %}
-          <article class="service-admin-item" data-id="{{ svc.id }}">
+          <article class="service-admin-item" data-id="{{ svc.id }}" draggable="true">
             <div class="service-admin-item__head">
-              <div>
+              <button type="button" class="service-admin-item__handle" aria-label="Drag to reorder" title="Drag to reorder">⠿</button>
+              <div class="service-admin-item__info">
                 <div class="service-admin-item__title">{{ svc.title.pt or svc.title.en }}</div>
                 <div class="service-admin-item__sub">
                   <span class="cv-preview__mono">{{ svc.slug }}</span>

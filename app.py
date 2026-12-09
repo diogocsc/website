@@ -16,6 +16,7 @@ from services import (
     create_service,
     update_service,
     delete_service,
+    reorder_services,
     get_service,
     render_description_html,
     excerpt,
@@ -314,6 +315,21 @@ def admin_services_create():
         return jsonify({'success': False, 'error': 'Description is required (PT or EN).'}), 400
     service = create_service(title, description, slug=data.get('slug'))
     return jsonify({'success': True, 'service': service})
+
+
+@app.route('/admin/services/reorder', methods=['PUT'])
+def admin_services_reorder():
+    if not session.get('admin'):
+        return jsonify({'success': False, 'error': 'Unauthorized'}), 401
+    data = request.get_json(silent=True) or {}
+    ordered_ids = data.get('order') or data.get('ids') or []
+    if not isinstance(ordered_ids, list) or not ordered_ids:
+        return jsonify({'success': False, 'error': 'order must be a non-empty list of ids.'}), 400
+    try:
+        services = reorder_services(ordered_ids)
+    except ValueError as exc:
+        return jsonify({'success': False, 'error': str(exc)}), 400
+    return jsonify({'success': True, 'services': services})
 
 
 @app.route('/admin/services/<service_id>', methods=['PUT'])

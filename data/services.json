@@ -1,6 +1,20 @@
 {
   "services": [
     {
+      "id": "034527eb-5575-4f84-89e1-7d2f2d8cda9a",
+      "slug": "consultoria-ti",
+      "title": {
+        "pt": "Consultoria TI",
+        "en": "IT Consultancy"
+      },
+      "description": {
+        "pt": "Presto serviços de consultoria TI à medida, desenvolvendo soluções funcionais com Python e Docker, alavancadas pelo uso de IA (Cursor/Grok Build) no desenho e construção da solução",
+        "en": "I provide customized IT consulting services, developing functional solutions using Python and Docker, leveraged by AI (Cursor/Grok Build) in the design and development of the solution"
+      },
+      "created_at": "2026-12-09T16:59:22+00:00",
+      "updated_at": "2026-12-09T16:59:22+00:00"
+    },
+    {
       "id": "svc-business-analysis",
       "slug": "analise-de-negocio",
       "title": {
